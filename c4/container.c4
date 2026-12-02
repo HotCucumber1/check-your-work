@@ -1,0 +1,86 @@
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system {
+    style {
+      shape rectangle
+    }
+  }
+  element externalSystem {
+    style {
+      shape cloud
+      opacity 60%
+    }
+  }
+  element container
+  element containerDb {
+    style {
+      shape cylinder
+    }
+  }
+  element containerQueue {
+    style {
+      shape queue
+    }
+  }
+}
+
+model {
+  student = person 'Студент'
+  professor = person 'Преподаватель'
+  admin = person 'Администратор'
+  auditor = person 'Аудитор'
+
+  cwy = system 'Check Your Work' {
+    browser = container 'Браузер' 'Web Browser' 'Единая точка доступа всех ролей'
+
+    web = container 'Web UI' 'SSR-шаблоны Go' 'Серверные шаблоны: формы, списки, отчёты. Без отдельного фронтенд-стека'
+
+    backend = container 'Backend Application' 'Go' {
+      description 'Модульный монолит: Domain / Application / Infrastructure. Use cases, проверка прав, расчёт оценок, outbox'
+    }
+
+    queue = containerQueue 'Message Broker' 'RabbitMQ' 'Очереди grading, plagiarism-internal, plagiarism-external, lms-sync; DLQ'
+
+    db = containerDb 'Application Database' 'PostgreSQL' 'Пользователи, задания, версии критериев, попытки, оценки (append-only), журнал аудита'
+
+    storage = container 'File Storage' 'FS на VM-1' 'Исходный код и логи попыток, по идентификаторам, с SHA-256 верификацией'
+
+    worker = container 'Grading Worker' 'Go' 'На sandbox-ноде: потребляет очередь, управляет запусками, возвращает результаты'
+
+    sandbox = container 'Execution Sandbox' 'Docker + gVisor (runsc)' 'Изолированное окружение на каждый запуск: сеть none, read-only FS, лимиты CPU/RAM/PIDs/время. Две фазы: код студента и тесты выполняются раздельно (тесты недоступны коду)'
+  }
+
+  lms = externalSystem 'University LMS'
+  turnitin = externalSystem 'TurnItIn'
+
+  student -> browser 'Использует'
+  professor -> browser 'Использует'
+  admin -> browser 'Использует'
+  auditor -> browser 'Использует'
+
+  browser -> web 'Загружает интерфейс' 'HTTPS'
+  web -> backend 'Use cases, проверка прав' 'HTTP (внутренний)'
+
+  backend -> db 'Читает и пишет (append-only результаты)' 'SQL'
+  backend -> storage 'Сохраняет/читает файлы попыток' 'FS'
+  backend -> queue 'Публикует задачи (outbox)' 'AMQP'
+  worker -> queue 'Забирает задачи, возвращает результаты' 'AMQP'
+  worker -> backend 'Получает пакет проверки по одноразовому токену; выгружает логи-артефакты' 'HTTPS (internal API)'
+  worker -> sandbox 'Запускает изолированное окружение' 'Docker API (runsc)'
+
+  backend -> lms 'Справочники и оценки' 'REST / HTTPS'
+  backend -> turnitin 'Проверка плагиата' 'HTTPS API'
+}
+
+views {
+  view containers {
+    title 'Check Your Work — Container Diagram'
+    description 'Граница доверия: недоверенный код выполняется только в Sandbox на отдельной ноде и не имеет доступа к БД и File Storage'
+    include *
+    autoLayout TopBottom
+  }
+}

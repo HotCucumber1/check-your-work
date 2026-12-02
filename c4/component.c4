@@ -1,0 +1,89 @@
+specification {
+  element component
+  element module {
+    style {
+      shape rectangle
+    }
+  }
+  element port {
+    style {
+      shape component
+    }
+  }
+  element externalSystem {
+    style {
+      shape cloud
+      opacity 60%
+    }
+  }
+  element containerDb {
+    style {
+      shape cylinder
+    }
+  }
+  element containerQueue {
+    style {
+      shape queue
+    }
+  }
+  element container {
+    style {
+      shape rectangle
+    }
+  }
+}
+
+model {
+  backend = component 'Backend Application' {
+    description 'Слои: Application (use cases) → Domain (модель и инварианты) → Infrastructure (адаптеры). Проверка прав выполняется в Application Layer'
+
+    identity = module 'Identity & Access' 'Роли Student/Professor/Admin/Auditor, сессии, политики прав (RBAC с курсовым контекстом)'
+    assignments = module 'Courses & Assignments' 'Курсы, задания, дедлайны, версии критериев (неизменяемые)'
+    submissions = module 'Submissions' 'Приём отправок, проверка допустимости, неизменяемые попытки, outbox-события'
+    grading = module 'Grading' 'Конвейер проверки: статусы, расчёт оценки по зафиксированной версии критериев, append-only результаты'
+    plagiarism = module 'Plagiarism' 'Внутреннее сравнение (winnowing), статусы внешних проверок, отчёты'
+    lmsGateway = module 'LMS Gateway' 'Синхронизация справочников, передача оценок, журнал синхронизации, идемпотентность'
+    audit = module 'Audit' 'Журналы переходов и значимых действий, аудиторские выборки'
+
+    sbxPort = port 'SandboxPort' 'Пакеты проверок → результаты'
+    lmsPort = port 'LmsPort' 'Справочники ↔ оценки'
+    turnitinPort = port 'PlagiarismPort' 'Внешние отчёты о схожести'
+    storagePort = port 'StoragePort' 'Файлы попыток'
+    repoPort = port 'Repositories' 'Персистентность агрегатов'
+    queuePort = port 'QueuePort' 'Публикация задач (outbox)'
+  }
+
+  db = containerDb 'PostgreSQL'
+  storage = container 'File Storage'
+  queue = containerQueue 'RabbitMQ'
+  worker = container 'Grading Worker'
+  lms = externalSystem 'University LMS'
+  turnitin = externalSystem 'TurnItIn'
+
+  identity -> repoPort
+  assignments -> repoPort
+  submissions -> repoPort
+  submissions -> queuePort
+  grading -> repoPort
+  grading -> sbxPort
+  plagiarism -> turnitinPort
+  plagiarism -> queuePort
+  lmsGateway -> lmsPort
+  audit -> repoPort
+
+  repoPort -> db
+  queuePort -> queue
+  sbxPort -> worker
+  storagePort -> storage
+  lmsPort -> lms
+  turnitinPort -> turnitin
+}
+
+views {
+  view components {
+    title 'Backend Application — Component Diagram'
+    description 'Семь модулей взаимодействуют только через порты и доменные события. Domain Layer не зависит от Infrastructure'
+    include *
+    autoLayout TopBottom
+  }
+}

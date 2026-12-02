@@ -1,0 +1,85 @@
+specification {
+  element component
+  element container
+  element containerDb {
+    style {
+      shape cylinder
+    }
+  }
+  element containerQueue {
+    style {
+      shape queue
+    }
+  }
+  element externalSystem {
+    style {
+      shape cloud
+      opacity 60%
+    }
+  }
+  deploymentNode node {
+    style {
+      shape storage
+    }
+  }
+  deploymentNode vm {
+    style {
+      shape rectangle
+    }
+  }
+}
+
+model {
+  web = container 'Web UI' 'SSR-шаблоны Go'
+  backend = container 'Backend Application' 'Go'
+  nginx = container 'Nginx' 'Обратный прокси, TLS'
+  db = containerDb 'PostgreSQL'
+  queue = containerQueue 'RabbitMQ'
+  storage = container 'File Storage' 'Диски VM-1'
+  monitoring = container 'Monitoring' 'Prometheus + Grafana'
+  worker = container 'Grading Worker' 'Go'
+  sandbox = container 'Execution Sandbox' 'Docker + gVisor (runsc)'
+
+  lms = externalSystem 'University LMS'
+  turnitin = externalSystem 'TurnItIn'
+  backup = externalSystem 'Резервные копии' {
+    description 'Сетевое хранилище университета: retention 3 года'
+  }
+}
+
+deployment {
+  uni = node 'Инфраструктура университета' {
+    description 'Две VM под управлением ИТ-отдела, Docker Compose'
+
+    vm1 = vm 'VM-1 (app)' {
+      nginxInst = instanceOf nginx
+      webInst = instanceOf web
+      backendInst = instanceOf backend
+      dbInst = instanceOf db
+      queueInst = instanceOf queue
+      storageInst = instanceOf storage
+      monInst = instanceOf monitoring
+    }
+
+    vm2 = vm 'VM-2 (sandbox-node)' {
+      description 'Без БД и файлов пользователей; только исходящие соединения'
+      workerInst = instanceOf worker
+      sandboxInst = instanceOf sandbox
+    }
+  }
+
+  vm2 -> queueInst 'AMQP (исходящее)'
+  vm2 -> backendInst 'Internal API, одноразовые токены' 'HTTPS (исходящее)'
+  vm1 -> lms 'REST'
+  vm1 -> turnitin 'HTTPS API'
+  vm1 -> backup 'pg_dump + WAL; rsync файлов' 'Ежедневно'
+}
+
+views {
+  view deployment {
+    title 'Check Your Work — Deployment Diagram'
+    description 'Граница доверия между VM-1 (данные) и VM-2 (недоверенный код). Sandbox-контейнеры без сети'
+    include *
+    autoLayout TopBottom
+  }
+}

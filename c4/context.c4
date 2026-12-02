@@ -1,0 +1,62 @@
+specification {
+  element person {
+    style {
+      shape person
+    }
+  }
+  element system {
+    style {
+      shape rectangle
+    }
+  }
+  element externalSystem {
+    style {
+      shape cloud
+      opacity 60%
+    }
+  }
+}
+
+model {
+  student = person 'Студент' {
+    description 'Загружает решения, отправляет повторные попытки, получает оценки'
+  }
+  professor = person 'Преподаватель' {
+    description 'Создаёт задания, настраивает критерии, анализирует плагиат, передаёт оценки в LMS'
+  }
+  admin = person 'Администратор' {
+    description 'Управляет пользователями, правами доступа и интеграциями'
+  }
+  auditor = person 'Аудитор' {
+    description 'Проверяет историю оценивания и формирует отчёты для регулятора'
+  }
+
+  cwy = system 'Check Your Work' {
+    description 'Система автоматической проверки программных заданий: изолированное выполнение кода, тестирование, расчёт оценок, обнаружение плагиата, неизменяемая история для аудита'
+  }
+
+  lms = externalSystem 'University LMS' {
+    description 'Mainframe-система университета: курсы, студенты, зачисления, приём оценок. Изменения затруднены'
+  }
+  turnitin = externalSystem 'TurnItIn' {
+    description 'Внешний сервис обнаружения заимствований'
+  }
+
+  student -> cwy 'Просматривает задания, отправляет решения' 'HTTPS'
+  professor -> cwy 'Управляет заданиями и критериями, передаёт оценки' 'HTTPS'
+  admin -> cwy 'Управляет пользователями и интеграциями' 'HTTPS'
+  auditor -> cwy 'Просматривает историю, получает отчёты' 'HTTPS'
+
+  cwy -> lms 'Опрашивает справочники; передаёт оценки' 'REST / HTTPS'
+  cwy -> turnitin 'Отправляет решения на проверку' 'HTTPS API'
+  turnitin -> cwy 'Возвращает отчёты о совпадениях' 'HTTPS API'
+}
+
+views {
+  view context {
+    title 'Check Your Work — System Context'
+    description 'Пользователи и внешние системы. Детали внутри системы намеренно скрыты'
+    include *
+    autoLayout TopBottom
+  }
+}
