@@ -43,16 +43,16 @@
 >
 > * Users: 300+ students per year, plus staff and admin.
 > * Requirements:
-    >    1. students must be able to upload their source code, which will be run and graded
+>    1. students must be able to upload their source code, which will be run and graded
 >    2. grades and runs must be persistent and audit-able
 >    3. required plagiarism detection system involving comparing with other submissions and also submitting to a
-        > web-based service (TurnItIn).
+> web-based service (TurnItIn).
 >    4. integration required with the University's learning management system (LMS)
 >    5. professor sets due date and time, after which submissions are rejected
 >    6. students can submit as many attempts as they want to improve their grade
 >    7. professors determine grading criteria, which may include metrics and/or tests
 >* Additional Context:
-   >    1. University's LMS is mainframe based and quite difficult to make changes to grades are audited each year by
-           > state-based regulatory body
+>    1. University's LMS is mainframe based and quite difficult to make changes to grades are audited each year by
+> state-based regulatory body
 >    3. University has very little budget for IT as it is building a spare stadium for SportsBall
 >    4. University has a record for highest-performing CS graduates in the country
